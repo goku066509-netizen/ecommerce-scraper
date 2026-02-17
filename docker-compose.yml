@@ -1,0 +1,342 @@
+# docker-compose.yml
+#
+# Multi-container Docker setup for complete application.
+#
+# Technology: Docker Compose
+# Why: Orchestrate multiple services (API, DB, Redis, Workers)
+# Alternative: Kubernetes (for production at scale)
+#
+# Services:
+# 1. db - PostgreSQL database
+# 2. redis - Redis cache and message broker
+# 3. app - FastAPI application
+# 4. worker - Celery worker for background jobs
+# 5. beat - Celery beat for scheduled tasks
+# 6. flower - Celery monitoring dashboard
+
+version: '3.8'
+
+# ==============================================================================
+# SERVICES
+# ==============================================================================
+
+services:
+  
+  # ============================================================================
+  # POSTGRESQL DATABASE
+  # ============================================================================
+  
+  db:
+    # Technology: Official PostgreSQL Docker image
+    # Why PostgreSQL: ACID compliance, excellent for time-series data
+    # Version: 15-alpine (latest stable, minimal size)
+    image: postgres:15-alpine
+    
+    container_name: ecommerce_db
+    
+    # Environment variables for PostgreSQL
+    # Technology: PostgreSQL configuration
+    # Why: Initialize database, user, password
+    environment:
+      POSTGRES_DB: ecommerce
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      # Performance tuning
+      POSTGRES_SHARED_BUFFERS: 256MB
+      POSTGRES_WORK_MEM: 16MB
+    
+    # Persist data
+    # Technology: Docker volumes
+    # Why: Data survives container restarts
+    # Location: ./postgres_data (local) -> /var/lib/postgresql/data (container)
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Optional: Custom init scripts
+      # - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    
+    # Expose port
+    # Why: Access database from host (for debugging)
+    # Format: HOST:CONTAINER
+    ports:
+      - "5432:5432"
+    
+    # Health check
+    # Technology: pg_isready (PostgreSQL utility)
+    # Why: Ensure DB is ready before starting dependent services
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    
+    # Restart policy
+    # Technology: Docker restart policies
+    # Why: Auto-restart on failure
+    restart: unless-stopped
+  
+  # ============================================================================
+  # REDIS (Cache + Message Broker)
+  # ============================================================================
+  
+  redis:
+    # Technology: Official Redis Docker image
+    # Why: In-memory cache (fast) + Celery message broker
+    # Version: 7-alpine (latest, minimal size)
+    image: redis:7-alpine
+    
+    container_name: ecommerce_redis
+    
+    # Persist data (optional for cache)
+    # Technology: Redis RDB snapshots
+    # Why: Preserve cache across restarts
+    # Alternative: Don't persist (cache can be rebuilt)
+    volumes:
+      - redis_data:/data
+    
+    # Expose port
+    ports:
+      - "6379:6379"
+    
+    # Redis command arguments
+    # Technology: Redis configuration
+    # Why: Enable persistence, set memory limit
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    
+    restart: unless-stopped
+  
+  # ============================================================================
+  # FASTAPI APPLICATION
+  # ============================================================================
+  
+  app:
+    # Technology: Build from Dockerfile
+    # Why: Custom image with our application code
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    container_name: ecommerce_app
+    
+    # Environment variables
+    # Technology: Environment file
+    # Why: Keep secrets in .env file
+    env_file:
+      - .env
+    
+    # Additional environment overrides
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/ecommerce
+      REDIS_URL: redis://redis:6379/0
+    
+    # Volumes
+    # Technology: Bind mounts
+    # Why: 
+    # - Code changes reflect immediately (development)
+    # - Persist logs and exports
+    volumes:
+      - .:/app  # Mount source code (development)
+      - ./logs:/app/logs  # Persist logs
+      - ./exports:/app/exports  # Persist exports
+    
+    # Expose port
+    ports:
+      - "8000:8000"
+    
+    # Dependencies
+    # Technology: depends_on with condition
+    # Why: Start app only after DB and Redis are healthy
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    
+    # Command override
+    # Technology: Docker CMD override
+    # Why: Use --reload for development (auto-restart on code changes)
+    command: >
+      uvicorn api.main:app 
+      --host 0.0.0.0 
+      --port 8000 
+      --reload
+    
+    restart: unless-stopped
+  
+  # ============================================================================
+  # CELERY WORKER (Background Tasks)
+  # ============================================================================
+  
+  worker:
+    # Same image as app
+    # Technology: Reuse application image
+    # Why: Same code, different entry point
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    container_name: ecommerce_worker
+    
+    env_file:
+      - .env
+    
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/ecommerce
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+    
+    depends_on:
+      - db
+      - redis
+    
+    # Command: Start Celery worker
+    # Technology: Celery CLI
+    # Why: Process background scraping tasks
+    # Concurrency: 4 processes (adjust based on CPU cores)
+    command: >
+      celery -A workers.celery_app worker 
+      --loglevel=info 
+      --concurrency=4
+    
+    restart: unless-stopped
+  
+  # ============================================================================
+  # CELERY BEAT (Scheduler)
+  # ============================================================================
+  
+  beat:
+    # Same image as app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    container_name: ecommerce_beat
+    
+    env_file:
+      - .env
+    
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/ecommerce
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+    
+    depends_on:
+      - db
+      - redis
+    
+    # Command: Start Celery beat scheduler
+    # Technology: Celery Beat
+    # Why: Trigger periodic scraping tasks (every 6 hours)
+    command: >
+      celery -A workers.celery_app beat 
+      --loglevel=info
+    
+    restart: unless-stopped
+  
+  # ============================================================================
+  # FLOWER (Celery Monitoring)
+  # ============================================================================
+  
+  flower:
+    # Same image as app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    container_name: ecommerce_flower
+    
+    env_file:
+      - .env
+    
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    
+    depends_on:
+      - redis
+      - worker
+    
+    ports:
+      - "5555:5555"
+    
+    # Command: Start Flower web UI
+    # Technology: Flower monitoring tool
+    # Why: Monitor Celery tasks, workers, queues
+    # Access: http://localhost:5555
+    command: >
+      celery -A workers.celery_app flower 
+      --port=5555
+    
+    restart: unless-stopped
+
+# ==============================================================================
+# VOLUMES
+# ==============================================================================
+
+# Named volumes for data persistence
+# Technology: Docker named volumes
+# Why: Managed by Docker, persist across container recreations
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# ==============================================================================
+# NETWORKS
+# ==============================================================================
+
+# Default network
+# Technology: Docker bridge network
+# Why: All services can communicate via service names
+# Example: app can connect to db via 'postgresql://postgres:postgres@db:5432'
+
+networks:
+  default:
+    driver: bridge
+
+# ==============================================================================
+# USAGE COMMANDS
+# ==============================================================================
+
+# Start all services:
+# docker-compose up -d
+
+# View logs:
+# docker-compose logs -f app
+
+# Stop all services:
+# docker-compose down
+
+# Rebuild and start:
+# docker-compose up -d --build
+
+# Run database migrations:
+# docker-compose exec app alembic upgrade head
+
+# Access app shell:
+# docker-compose exec app python
+
+# Access database:
+# docker-compose exec db psql -U postgres -d ecommerce

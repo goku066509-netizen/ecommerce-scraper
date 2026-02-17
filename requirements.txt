@@ -1,0 +1,165 @@
+# Web Framework & API
+# FastAPI: Modern, fast (high-performance) web framework for building APIs
+# Why: Auto-generates OpenAPI docs, async support, type hints validation
+fastapi==0.104.1
+
+# Uvicorn: ASGI server for running FastAPI
+# Why: Production-ready, supports async, WebSocket support
+uvicorn[standard]==0.24.0
+
+# Pydantic: Data validation using Python type hints
+# Why: Comes with FastAPI, ensures API request/response validation
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# Web Scraping
+# Selenium: Browser automation for JavaScript-rendered pages
+# Why: Can handle dynamic content that requests library cannot
+selenium==4.15.0
+
+# undetected-chromedriver: Modified ChromeDriver that bypasses bot detection
+# Why: Avoids Cloudflare and anti-bot mechanisms better than regular Selenium
+undetected-chromedriver==3.5.4
+
+# BeautifulSoup4: HTML/XML parsing library
+# Why: Intuitive API for navigating and searching HTML trees
+beautifulsoup4==4.12.2
+
+# lxml: Faster HTML parser for BeautifulSoup
+# Why: Speed improvement over Python's built-in html.parser
+lxml==4.9.3
+
+# requests: HTTP library for simple requests
+# Why: For initial page fetching or API calls, simpler than Selenium for static content
+requests==2.31.0
+
+# Database & ORM
+# SQLAlchemy: SQL toolkit and ORM
+# Why: Database-agnostic, prevents SQL injection, easier than raw SQL
+sqlalchemy==2.0.23
+
+# psycopg2-binary: PostgreSQL adapter for Python
+# Why: Required to connect SQLAlchemy to PostgreSQL
+psycopg2-binary==2.9.9
+
+# alembic: Database migration tool for SQLAlchemy
+# Why: Version control for database schema changes
+alembic==1.12.1
+
+# asyncpg: Async PostgreSQL driver (optional, for better performance)
+# Why: Faster than psycopg2 for async operations
+asyncpg==0.29.0
+
+# Caching & Message Queue
+# redis: Python client for Redis
+# Why: Required for both caching and Celery message broker
+redis==5.0.1
+
+# Celery: Distributed task queue
+# Why: Run scraping jobs asynchronously without blocking API
+celery==5.3.4
+
+# flower: Web-based tool for monitoring Celery
+# Why: Monitor worker status, task progress, and failures
+flower==2.0.1
+
+# Utilities
+# python-dotenv: Load environment variables from .env file
+# Why: Keep secrets out of code, easy configuration management
+python-dotenv==1.0.0
+
+# python-multipart: Parse multipart/form-data requests
+# Why: Required for file uploads in FastAPI
+python-multipart==0.0.6
+
+# Logging & Monitoring
+# loguru: Better logging library than standard logging
+# Why: Simpler API, colored output, automatic rotation (Optional alternative to logging)
+# loguru==0.7.2
+
+# Validation & Data Processing
+# validators: Common data validation functions
+# Why: Validate URLs, emails, etc. before storing
+validators==0.22.0
+
+# python-dateutil: Powerful extensions to datetime
+# Why: Parse various date formats from scraped data
+python-dateutil==2.8.2
+
+# Testing
+# pytest: Testing framework
+# Why: Powerful fixtures, plugins, better than unittest
+pytest==7.4.3
+
+# pytest-asyncio: Pytest support for asyncio
+# Why: Test async FastAPI endpoints
+pytest-asyncio==0.21.1
+
+# pytest-cov: Coverage plugin for pytest
+# Why: Measure test coverage
+pytest-cov==4.1.0
+
+# pytest-mock: Mocking plugin
+# Why: Mock external services (websites, databases) in tests
+pytest-mock==3.12.0
+
+# httpx: Async HTTP client
+# Why: Test FastAPI endpoints (replacement for requests in tests)
+httpx==0.25.1
+
+# faker: Generate fake data for testing
+# Why: Create realistic test data
+faker==20.1.0
+
+# API Rate Limiting
+# slowapi: Rate limiting for FastAPI
+# Why: Prevent API abuse, protect server resources
+slowapi==0.1.9
+
+# Security
+# passlib: Password hashing library (if adding authentication later)
+# Why: Secure password storage with bcrypt
+# passlib[bcrypt]==1.7.4
+
+# Development Tools
+# black: Code formatter
+# Why: Consistent code style, PEP 8 compliance
+black==23.11.0
+
+# flake8: Linting tool
+# Why: Catch common errors and style issues
+flake8==6.1.0
+
+# isort: Import sorting
+# Why: Organize imports alphabetically and by type
+isort==5.12.0
+
+# Data Analysis (Optional)
+# pandas: Data manipulation library
+# Why: Analyze price trends, calculate statistics (optional but useful)
+pandas==2.1.3
+
+# numpy: Numerical computing
+# Why: Required by pandas, useful for calculations
+numpy==1.26.2
+
+# Browser Drivers (Alternatives)
+# webdriver-manager: Automatically manages browser drivers
+# Why: No need to manually download ChromeDriver
+webdriver-manager==4.0.1
+
+# playwright: Alternative to Selenium (more modern)
+# Why: Faster, more reliable than Selenium (can replace selenium if preferred)
+# playwright==1.40.0
+
+# Additional Utilities
+# tenacity: Retry library with exponential backoff
+# Why: Implement robust retry logic for failed scrapes
+tenacity==8.2.3
+
+# aiofiles: Async file operations
+# Why: Non-blocking file I/O for logs and exports
+aiofiles==23.2.1
+
+# Python version requirement: >=3.10
+# Why: We use modern Python features like match/case, better type hints
